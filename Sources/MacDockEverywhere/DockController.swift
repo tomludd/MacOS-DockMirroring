@@ -197,7 +197,9 @@ final class DockController: NSObject {
     @objc private func spaceChanged() {
         guard isActive else { return }
         refreshItems()
-        // Fullskjermsapper får egne skrivebord, så her er det nok å sjekke.
+        // Fullskjermsapper får egne skrivebord, så her er det nok å sjekke. Skrivebordstypen er klar
+        // med en gang; den andre sjekken er for reserveløsningen, som venter på at vinduet er ferdig animert.
+        updateFullscreen()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             self.updateFullscreen()
             self.updateGlass()

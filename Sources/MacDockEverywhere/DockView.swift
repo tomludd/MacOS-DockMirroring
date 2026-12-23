@@ -12,7 +12,13 @@ final class DockView: NSView {
 
     /// Tvinger auto-skjul (fullskjermsapp på denne skjermen), slik den ekte Docken gjør.
     var forcedAutohide = false {
-        didSet { if forcedAutohide != oldValue { autohideChanged() } }
+        didSet {
+            guard forcedAutohide != oldValue else { return }
+            // Den ekte Docken følger ikke med til fullskjermsskrivebordet: der er den borte til
+            // pekeren treffer kanten, så kopien glir ikke ut over appen, den er bare skjult.
+            if forcedAutohide, !prefs.autohide { hiddenAmount = 1 }
+            autohideChanged()
+        }
     }
     private var autohideEnabled: Bool { prefs.autohide || forcedAutohide }
 

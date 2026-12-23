@@ -59,12 +59,31 @@ enum ScreenLocator {
         return count > 0 ? display : nil
     }
 
-    /// Skjermer der et vindu på vanlig nivå dekker hele skjermen (fullskjermsapp).
+    /// Skjermer som viser en fullskjermsapp (også delt visning), slik den ekte Docken ser det.
     static func fullscreenDisplayIDs() -> Set<CGDirectDisplayID> {
+        let spaces = ManagedSpaces.currentSpaceTypes()
+        var result = Set<CGDirectDisplayID>()
+        var unknown: [NSScreen] = []
+        for screen in NSScreen.screens {
+            if let uuid = screen.displayUUID, let type = spaces?[uuid] {
+                if type == ManagedSpaces.fullscreenType { result.insert(screen.displayID) }
+            } else {
+                // Felles skrivebord for alle skjermer («Skjermer har separate Spaces» er av), eller
+                // WindowServer svarte ikke: da ser vi etter et vindu som dekker hele skjermen.
+                unknown.append(screen)
+            }
+        }
+        if !unknown.isEmpty { result.formUnion(displaysCoveredByWindow(unknown)) }
+        return result
+    }
+
+    /// Skjermer der et vindu på vanlig nivå dekker hele skjermen. Bommer på skjermer med kamerahakk
+    /// (fullskjermsappen står under hakket, akkurat som et vanlig vindu som fyller skjermen).
+    private static func displaysCoveredByWindow(_ screens: [NSScreen]) -> Set<CGDirectDisplayID> {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] else { return [] }
         let ownPID = ProcessInfo.processInfo.processIdentifier
-        let displays = NSScreen.screens.map { ($0.displayID, CGDisplayBounds($0.displayID)) }
+        let displays = screens.map { ($0.displayID, CGDisplayBounds($0.displayID)) }
         var result = Set<CGDirectDisplayID>()
         for window in list {
             guard (window[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
@@ -74,6 +93,46 @@ enum ScreenLocator {
             for (id, displayBounds) in displays where bounds.equalTo(displayBounds) {
                 result.insert(id)
             }
+        }
+        return result
+    }
+}
+
+extension NSScreen {
+    /// Skjermens UUID slik WindowServer navngir den i listen over skrivebord.
+    var displayUUID: String? {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String?
+    }
+}
+
+/// Hvilket skrivebord (Space) hver skjerm viser nå, fra WindowServer. En fullskjermsapp får sitt eget
+/// skrivebord, så dette er riktig med en gang skrivebordet byttes, uavhengig av vindusrammer og animasjoner.
+/// Privat API: slås opp ved kjøring, så appen faller tilbake på vindusrammer hvis det forsvinner.
+private enum ManagedSpaces {
+    /// Skrivebordstypen for en fullskjermsapp (0 er et vanlig skrivebord).
+    static let fullscreenType = 4
+
+    private typealias MainConnection = @convention(c) () -> Int32
+    private typealias CopyManagedDisplaySpaces = @convention(c) (Int32) -> Unmanaged<CFArray>?
+
+    private static let functions: (MainConnection, CopyManagedDisplaySpaces)? = {
+        guard let handle = dlopen(nil, RTLD_NOW),
+              let connection = dlsym(handle, "CGSMainConnectionID"),
+              let copySpaces = dlsym(handle, "CGSCopyManagedDisplaySpaces") else { return nil }
+        return (unsafeBitCast(connection, to: MainConnection.self), unsafeBitCast(copySpaces, to: CopyManagedDisplaySpaces.self))
+    }()
+
+    /// Skjerm-UUID → typen til skrivebordet skjermen viser. `nil` hvis WindowServer ikke svarer.
+    static func currentSpaceTypes() -> [String: Int]? {
+        guard let (connection, copySpaces) = functions,
+              let displays = copySpaces(connection())?.takeRetainedValue() as? [[String: Any]] else { return nil }
+        var result: [String: Int] = [:]
+        for display in displays {
+            guard let uuid = display["Display Identifier"] as? String,
+                  let current = display["Current Space"] as? [String: Any],
+                  let type = (current["type"] as? NSNumber)?.intValue else { continue }
+            result[uuid] = type
         }
         return result
     }
