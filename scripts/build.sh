@@ -13,17 +13,25 @@ cd "$(dirname "$0")/.."
 BUNDLE_ID="no.kihlstrom.MacDockEverywhere"
 APP="build/MacDockEverywhere.app"
 
+# Homebrew bygger i sin egen sandkasse og setter SWIFT_BUILD_FLAGS=--disable-sandbox.
+SWIFT_FLAGS=(-c release ${=SWIFT_BUILD_FLAGS:-})
+
 # zsh avbryter ikke på en feilende rørledning her selv med `set -e`, så sjekk eksplisitt.
-if ! swift build -c release 2>&1 | { grep -v '^\[' || true; }; then
+if ! swift build "${SWIFT_FLAGS[@]}" 2>&1 | { grep -v '^\[' || true; }; then
   echo "Bygging feilet" >&2
   exit 1
 fi
-BIN="$(swift build -c release --show-bin-path)/MacDockEverywhere"
+BIN="$(swift build "${SWIFT_FLAGS[@]}" --show-bin-path)/MacDockEverywhere"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MacDockEverywhere"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# Utgivelser (Homebrew-formelen) setter versjonen fra taggen.
+if [[ -n "${APP_VERSION:-}" ]]; then
+  plutil -replace CFBundleShortVersionString -string "$APP_VERSION" "$APP/Contents/Info.plist"
+  plutil -replace CFBundleVersion -string "$APP_VERSION" "$APP/Contents/Info.plist"
+fi
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
   codesign --force --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" --options runtime "$APP"

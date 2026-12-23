@@ -5,6 +5,19 @@ The copy behaves like the real Dock: same items in the same order, notification 
 indicators, minimized windows, folder stacks (fan/grid/list), drag and drop, and identical
 right-click menus. When the real Dock moves to another display, the copies follow automatically.
 
+![The Dock copied onto a second display](docs/dock.png)
+
+## Install
+
+```bash
+brew install tomludd/tap/dock-everywhere
+brew services start dock-everywhere   # start now and at every login
+```
+
+Homebrew builds the app on your Mac (Xcode or the Command Line Tools are needed), so there is no
+download for Gatekeeper to block. Then allow Accessibility (see [Permissions](#permissions)); since
+every build is signed on your own Mac, macOS asks again after each `brew upgrade`.
+
 ## How it works
 
 - The real Dock's items are read through the Accessibility API, so order, badges, progress bars and
@@ -36,6 +49,17 @@ open build/MacDockEverywhere.app
 
 Requires Xcode / the Swift toolchain. The app lives in the menu bar and has no Dock icon of its own.
 The Liquid Glass look needs macOS 26 or later; older systems get a plain blur.
+
+## Releasing
+
+```bash
+./scripts/release.sh 1.0.1
+```
+
+Checks that the app builds, pushes `main`, tags `v1.0.1`, creates a GitHub release listing the commits
+since the previous tag, and points the formula in
+[tomludd/homebrew-tap](https://github.com/tomludd/homebrew-tap) at the new version.
+`DRY_RUN=1 ./scripts/release.sh 1.0.1` shows what it would do without changing anything.
 
 ## Permissions
 
