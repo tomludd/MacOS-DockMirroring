@@ -13,6 +13,7 @@ final class DockController: NSObject {
 
     private let reader = DockReader()
     private let sampler = BackdropSampler()
+    private let fitter = WindowFitter()
     private let readQueue = DispatchQueue(label: "dockeverywhere.reader", qos: .userInitiated)
     private let actionQueue = DispatchQueue(label: "dockeverywhere.actions", qos: .userInteractive)
     private var reading = false
@@ -82,6 +83,7 @@ final class DockController: NSObject {
         } else {
             stopTimers()
             stacks.close()
+            fitter.stop()
             for panel in panels.values {
                 panel.dockView.suspend()
                 panel.orderOut(nil)
@@ -183,6 +185,44 @@ final class DockController: NSObject {
                 }
             }
         }
+        updateReservedAreas()
+    }
+
+    /// Plassen hver synlige kopi holder av for vinduene, like stor som den ekte Docken reserverer.
+    private func updateReservedAreas() {
+        guard isActive, !prefs.autohide else {
+            fitter.update(areas: [])
+            return
+        }
+        let reserved = reservedThickness()
+        var areas: [WindowFitter.Area] = []
+        for (id, panel) in panels where panel.isVisible {
+            let b = CGDisplayBounds(id)
+            let rect: CGRect
+            switch prefs.orientation {
+            case .bottom: rect = CGRect(x: b.minX, y: b.maxY - reserved, width: b.width, height: reserved)
+            case .left: rect = CGRect(x: b.minX, y: b.minY, width: reserved, height: b.height)
+            case .right: rect = CGRect(x: b.maxX - reserved, y: b.minY, width: reserved, height: b.height)
+            }
+            areas.append(WindowFitter.Area(display: b, reserved: rect, edge: prefs.orientation))
+        }
+        fitter.update(areas: areas.sorted { $0.display.minX < $1.display.minX })
+    }
+
+    /// Hvor mye den ekte Docken tar fra skjermen sin (forskjellen på `frame` og `visibleFrame` på Dock-siden).
+    private func reservedThickness() -> CGFloat {
+        if let screen = NSScreen.screens.first(where: { $0.displayID == dockDisplay }) {
+            let f = screen.frame, v = screen.visibleFrame
+            let measured: CGFloat
+            switch prefs.orientation {
+            case .bottom: measured = v.minY - f.minY
+            case .left: measured = v.minX - f.minX
+            case .right: measured = f.maxX - v.maxX
+            }
+            if measured > 10 { return measured }
+        }
+        let metrics = DockMetrics(prefs: prefs)
+        return metrics.edgeGap + metrics.bar + 1
     }
 
     @objc private func screensChanged() {
@@ -352,6 +392,7 @@ final class DockController: NSObject {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
         if let key = launchKey(bundleID: app.bundleIdentifier, url: app.bundleURL) { launching.remove(key) }
         if !launchOrder.contains(app) { launchOrder.append(app) }
+        fitter.appLaunched(app)
         runningCache = nil
         refreshItems()
     }
@@ -359,6 +400,7 @@ final class DockController: NSObject {
     @objc private func appDidTerminate(_ note: Notification) {
         if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
             launchOrder.removeAll { $0 == app }
+            fitter.appTerminated(app.processIdentifier)
             if let key = launchKey(bundleID: app.bundleIdentifier, url: app.bundleURL) { launching.remove(key) }
         }
         runningCache = nil

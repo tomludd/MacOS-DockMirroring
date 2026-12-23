@@ -59,8 +59,13 @@ KEEP_PERMISSIONS=1 ./scripts/build.sh                # ad hoc with a fixed ident
 
 ## Limitations
 
-- Windows maximized on the other displays extend underneath the copy (only the real Dock can reserve
-  screen space). Turning on "Automatically hide and show the Dock" makes the copies hide too.
+- Only the real Dock can reserve screen space, so on the other displays apps and macOS first size
+  windows (zoom, fill, tiling, double-clicking an edge, new windows) as if there were no Dock. With
+  Accessibility enabled, the app then shrinks such a window so it stops at the edge of the copy, like
+  the real Dock does; the window briefly reaches the screen edge first. Moving a window does not change
+  it, so a window can still be dragged under the copy, as under the real Dock. With "Automatically hide
+  and show the Dock" turned on, windows are left alone. While a full-screen app is shown on a display,
+  its copy is hidden and slides in from the screen edge, like the real Dock.
 - Because the right-click menu is read from the real Dock, the real menu flashes briefly on the
   display that shows the Dock.
 - Rearranging icons by dragging is done in the real Dock; the copies update automatically.
