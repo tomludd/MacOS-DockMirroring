@@ -9,14 +9,19 @@ right-click menus. When the real Dock moves to another display, the copies follo
 
 ## Install
 
+This repository is also a Homebrew tap:
+
 ```bash
-brew install tomludd/tap/dock-everywhere
+brew tap tomludd/dock https://github.com/tomludd/MacOS-DockMirroring
+brew install tomludd/dock/dock-everywhere
 brew services start dock-everywhere   # start now and at every login
 ```
 
 Homebrew builds the app on your Mac (Xcode or the Command Line Tools are needed), so there is no
 download for Gatekeeper to block. Then allow Accessibility (see [Permissions](#permissions)); since
-every build is signed on your own Mac, macOS asks again after each `brew upgrade`.
+every build is signed on your own Mac, macOS asks again after each `brew upgrade dock-everywhere`.
+To build the latest `main` instead of the latest release, install with `--HEAD` and update with
+`brew upgrade --fetch-HEAD dock-everywhere`.
 
 ## How it works
 
@@ -56,9 +61,10 @@ The Liquid Glass look needs macOS 26 or later; older systems get a plain blur.
 ./scripts/release.sh 1.0.1
 ```
 
-Checks that the app builds, pushes `main`, tags `v1.0.1`, creates a GitHub release listing the commits
-since the previous tag, and points the formula in
-[tomludd/homebrew-tap](https://github.com/tomludd/homebrew-tap) at the new version.
+Checks that the app builds, pushes `main`, tags `v1.0.1`, and creates a GitHub release listing the
+commits since the previous tag. It then points the Homebrew formula in
+[Formula/dock-everywhere.rb](Formula/dock-everywhere.rb) at the new tag and pushes that as a separate
+commit; such formula-only commits are left out of the next release's notes.
 `DRY_RUN=1 ./scripts/release.sh 1.0.1` shows what it would do without changing anything.
 
 ## Permissions
