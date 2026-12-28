@@ -42,6 +42,7 @@ swift build -c release >/dev/null || fail "Bygging feilet."
 
 PREVIOUS="$(git describe --tags --abbrev=0 2>/dev/null || true)"
 CHANGES="$(git log --no-merges --format='- %s' ${PREVIOUS:+$PREVIOUS..}HEAD)"
+[[ -n "$CHANGES" ]] || fail "Ingen nye commits siden $PREVIOUS."
 NOTES="## Changes
 
 $CHANGES
